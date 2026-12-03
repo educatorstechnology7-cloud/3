@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ქართული მითოლოგია და AI — 5-დონიანი პიქსელ თამაში</title>
+  <style>
+    /* ==========================================================================
+       1. რეტრო პიქსელ-არტ სტილები და ფერთა პალიტრა (8-bit / 16-bit Arcade)
+       ========================================================================== */
+    :root {
+      --bg-dark: #0d0e1a;
+      --bg-panel: #1a1c33;
+      --border-light: #5ce1e6;
+      --border-gold: #ffd166;
+      --text-main: #f4f4f8;
+      --text-muted: #9ea4c7;
+      --accent-green: #06d6a0;
+      --accent-red: #ef476f;
+      --accent-purple: #9b5de5;
+      --pixel-shadow: 4px 4px 0px #06070d;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* პიქსელური ჩარჩოები და ღილაკები */
+    .pixel-box {
+      background-color: var(--bg-panel);
+      border: 4px solid var(--border-light);
+      box-shadow:
+        inset -4px -4px 0px rgba(0, 0, 0, 0.45),
+        inset 4px 4px 0px rgba(255, 255, 255, 0.12),
+        var(--pixel-shadow);
+      border-radius: 2px;
+    }
+
+    .pixel-box-gold {
+      border-color: var(--border-gold);
+    }
+
+    .pixel-btn {
+      background-color: #262b4d;
+      color: #ffffff;
+      border: 3px solid var(--border-gold);
+      box-shadow: 0 4px 0 #8a6414, 0 6px 0 #000;
+      padding: 10px 18px;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+      transition: transform 0.06s steps(2);
+      text-align: center;
+    }
+
+    .pixel-btn:hover {
+      background-color: #353c6b;
+      border-color: #ffe699;
+    }
+
+    .pixel-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #8a6414, 0 2px 0 #000;
+    }
+
+    .pixel-btn-green {
+      background-color: #0b6e53;
+      border-color: var(--accent-green);
+      box-shadow: 0 4px 0 #053d2e, 0 6px 0 #000;
+    }
+
+    .pixel-btn-green:hover {
+      background-color: #0f8c6a;
+    }
+
+    .pixel-btn-red {
+      background-color: #7d1d34;
+      border-color: var(--accent-red);
+      box-shadow: 0 4px 0 #470d1b, 0 6px 0 #000;
+    }
+
+    /* მთავარი კონტეინერი */
+    #app-wrapper {
+      width: 100%;
+      max-width: 960px;
+      height: 100%;
+      max-height: 760px;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 8px;
+      position: relative;
+    }
+
+    /* ზედა HUD პანელი */
+    #hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      z-index: 5;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      background: #101224;
+      border: 2px solid #3c4273;
+      padding: 4px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .heart {
+      color: var(--accent-red);
+      font-size: 16px;
+    }
+
+    /* თამაშის ტილო (Canvas) */
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 260px;
+      background: #080912;
+      border: 4px solid #3c4273;
+      box-shadow: var(--pixel-shadow);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* ოვერლეი ეკრანები (სტარტი, რუკა, დიალოგი/ქვიზი, გამარჯვება) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 11, 22, 0.93);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 95%;
+      overflow-y: auto;
+    }
+
+    .pixel-title {
+      font-size: clamp(18px, 3.5vw, 28px);
+      color: var(--border-gold);
+      text-shadow: 3px 3px 0 #000;
+      margin: 0;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .pixel-subtitle {
+      font-size: clamp(13px, 2.2vw, 16px);
+      color: var(--border-light);
+      text-align: center;
+      margin: 0;
+    }
+
+    /* დონეების რუკა */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .level-card {
+      background: #14162b;
+      border: 3px solid #444b82;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .level-card.unlocked {
+      border-color: var(--border-light);
+      background: #1c203d;
+    }
+
+    .level-card.completed {
+      border-color: var(--accent-green);
+      background: #142e29;
+    }
+
+    .level-card.locked {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* დიალოგი და მინი-გამოწვევა */
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 3px dashed #3c4273;
+      padding-bottom: 10px;
+    }
+
+    .portrait-canvas {
+      width: 72px;
+      height: 72px;
+      min-width: 72px;
+      background: #0d0e1a;
+      border: 3px solid var(--border-gold);
+      image-rendering: pixelated;
+    }
+
+    .dialog-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #eef1ff;
+      background: #101224;
+      padding: 12px;
+      border: 2px solid #2e345c;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quiz-option-btn {
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.4;
+      padding: 10px 12px;
+      background: #1e2240;
+      border: 3px solid #535c99;
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .quiz-option-btn:hover {
+      border-color: var(--border-gold);
+      background: #292f57;
+    }
+
+    .quiz-option-btn.correct {
+      border-color: var(--accent-green);
+      background: #0f4d3c;
+    }
+
+    .quiz-option-btn.wrong {
+      border-color: var(--accent-red);
+      background: #591627;
+    }
+
+    .feedback-banner {
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      border: 2px solid;
+    }
+
+    .feedback-ok {
+      background: rgba(6, 214, 160, 0.15);
+      border-color: var(--accent-green);
+      color: #a8ffea;
+    }
+
+    .feedback-err {
+      background: rgba(239, 71, 111, 0.15);
+      border-color: var(--accent-red);
+      color: #ffc2d1;
+    }
+
+    /* მობილური სენსორული კონტროლერი (D-Pad + Action) */
+    #touch-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 8px;
+      gap: 12px;
+      min-height: 92px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 42px);
+      gap: 4px;
+    }
+
+    .touch-btn {
+      background: #232747;
+      border: 3px solid #5ce1e6;
+      color: #fff;
+      font-weight: bold;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #000;
+      border-radius: 4px;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      background: #5ce1e6;
+      color: #0d0e1a;
+      transform: translateY(2px);
+    }
+
+    .action-pad {
+      display: flex;
+      gap: 10px;
+    }
+
+    .action-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #6b1d35;
+      border: 4px solid #ffd166;
+      color: #ffd166;
+      font-weight: bold;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #000;
+    }
+
+    .action-btn:active, .action-btn.pressed {
+      background: #ffd166;
+      color: #0d0e1a;
+      transform: translateY(2px);
+    }
+
+    /* ციფრული სერტიფიკატი */
+    .certificate-box {
+      border: 4px double var(--border-gold);
+      background: linear-gradient(135deg, #161930 0%, #231938 100%);
+      padding: 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .grade-badge {
+      display: inline-block;
+      background: linear-gradient(90deg, #1b224a, #2c1e4a);
+      border: 2px solid var(--border-gold);
+      color: var(--border-gold);
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+
+    .theory-card {
+      background: #101429;
+      border-left: 4px solid var(--border-light);
+      border-top: 2px solid #2c335e;
+      border-right: 2px solid #2c335e;
+      border-bottom: 2px solid #2c335e;
+      padding: 12px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e6ebff;
+    }
+
+    .theory-term {
+      color: var(--border-gold);
+      font-weight: bold;
+    }
+
+    .glossary-item {
+      background: #12152b;
+      border: 2px solid #353d70;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .pixel-input {
+      background: #0d0e1a;
+      border: 3px solid var(--border-light);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 12px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+      outline: none;
+    }
+
+    .pixel-input:focus {
+      border-color: var(--border-gold);
+    }
+
+    #cert-canvas {
+      width: 100%;
+      max-width: 540px;
+      height: auto;
+      border: 3px solid var(--border-gold);
+      background: #0d0e1a;
+    }
+
+    @media (min-width: 820px) {
+      #touch-controls {
+        opacity: 0.85;
+      }
+    }
+
+    @media (max-width: 540px) {
+      #hud-bar {
+        font-size: 12px;
+        padding: 6px 8px;
+      }
+      .dpad {
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 38px);
+      }
+      .action-btn {
+        width: 60px;
+        height: 60px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-wrapper">
+    <!-- =====================================================================
+         ზედა საინფორმაციო პანელი (HUD)
+         ===================================================================== -->
+    <header id="hud-bar" class="pixel-box">
+      <div class="hud-group">
+        <span class="badge" id="hud-level">დონე: 1/5</span>
+        <span class="badge" id="hud-orbs">მონაცემები: 0/0</span>
+        <span class="badge" id="hud-score">ქულა: 0</span>
+      </div>
+      <div class="hud-group">
+        <span class="badge" id="hud-lives">სიცოცხლე: ❤️❤️❤️</span>
+        <button id="btn-glossary-hud" class="pixel-btn" style="padding: 4px 10px; font-size: 12px;">📖 ცნობარი</button>
+        <button id="btn-map" class="pixel-btn" style="padding: 4px 10px; font-size: 12px;">🗺️ რუკა</button>
+        <button id="btn-sound" class="pixel-btn" style="padding: 4px 10px; font-size: 12px;">🔊 ხმა</button>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         თამაშის მთავარი ტილო და ინტერაქტიული ოვერლეი ეკრანები
+         ===================================================================== -->
+    <main id="canvas-container">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- 1. საწყისი ეკრანი -->
+      <section id="screen-start" class="overlay-screen">
+        <div class="modal-card pixel-box pixel-box-gold" style="text-align: center;">
+          <div>
+            <span class="grade-badge">🎓 მე-10 კლასი • AI წიგნიერების სასწავლო მოდული</span>
+          </div>
+          <h1 class="pixel-title">ქართული მითოლოგია და AI:<br>კიბერ-რაინდის თავგადასავალი</h1>
+          <p class="pixel-subtitle">5 ინტერაქტიული მოდული • თეორიული კონსპექტი • პრაქტიკული მისიები</p>
+          
+          <div class="dialog-text" style="text-align: left;">
+            <strong>სასწავლო მისია:</strong> ციფრულ კოლხეთში „ხარვეზების ვირუსმა“ აურია მონაცემები და მითიური გმირები AI-ის ილუზიებში გამოკეტა. <br><br>
+            თითოეულ დონეზე გაეცანი <strong>AI წიგნიერების მინი-კონსპექტს</strong>, შეაგროვე <strong>მონაცემთა სფეროები</strong>, მიაღწიე მითოლოგიურ გმირამდე და ამოხსენი პრაქტიკული ამოცანები!
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; font-size: 12px; color: #9ea4c7;">
+            <span>⌨️ კლავიატურა: ისრები / WASD + SPACE</span>
+            <span>📱 სენსორი: ქვედა D-Pad და ACTION</span>
+          </div>
+
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px;">
+            <button id="btn-start-game" class="pixel-btn pixel-btn-green" style="font-size: 16px; padding: 11px 22px;">▶ სწავლის დაწყება</button>
+            <button id="btn-open-map-start" class="pixel-btn">🗺️ დონეების რუკა</button>
+            <button id="btn-glossary-start" class="pixel-btn">📖 სასწავლო ცნობარი</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1.5 თეორიული მინი-კონსპექტის ეკრანი (დონის დაწყებამდე) -->
+      <section id="screen-theory" class="overlay-screen hidden">
+        <div class="modal-card pixel-box pixel-box-gold">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <span class="grade-badge" id="theory-level-badge">მოდული 1/5 • თეორიული ბარათი</span>
+            <span style="font-size: 12px; color: #5ce1e6;">მე-10 კლასის სტანდარტი</span>
+          </div>
+          <div class="dialog-header">
+            <canvas id="theory-portrait" class="portrait-canvas" width="24" height="24"></canvas>
+            <div>
+              <div id="theory-title" style="font-size: 17px; font-weight: bold; color: #ffd166;"></div>
+              <div id="theory-topic" style="font-size: 13px; color: #5ce1e6;"></div>
+            </div>
+          </div>
+          <div id="theory-content" class="theory-card"></div>
+          <div id="theory-mission-hint" class="dialog-text" style="border-color: #06d6a0; font-size: 13px;"></div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button id="btn-theory-glossary" class="pixel-btn">📖 ცნობარი</button>
+            <button id="btn-start-mission" class="pixel-btn pixel-btn-green">⚔️ მისიის დაწყება ➔</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. დონეების პროგრესის რუკა -->
+      <section id="screen-map" class="overlay-screen hidden">
+        <div class="modal-card pixel-box">
+          <h2 class="pixel-title" style="font-size: 21px;">🗺️ მე-10 კლასის AI წიგნიერების რუკა</h2>
+          <p class="pixel-subtitle">აირჩიე მოდული თეორიის გასაცნობად და მისიის შესასრულებლად</p>
+          <div id="level-grid" class="level-grid"></div>
+          <div style="display: flex; justify-content: center; gap: 12px; margin-top: 6px;">
+            <button id="btn-close-map" class="pixel-btn">დაბრუნება</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2.5 სასწავლო ცნობარი (Glossary) -->
+      <section id="screen-glossary" class="overlay-screen hidden">
+        <div class="modal-card pixel-box">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 class="pixel-title" style="font-size: 20px; text-align: left;">📖 AI წიგნიერების ცნობარი (მე-10 კლასი)</h2>
+          </div>
+          <p style="font-size: 13px; color: #9ea4c7; margin: 0;">საკვანძო ტერმინების მოკლე განმარტებები სწრაფი გამეორებისთვის:</p>
+          <div id="glossary-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
+            <button id="btn-close-glossary" class="pixel-btn pixel-btn-green">დახურვა ✖</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. მითოლოგიური პერსონაჟის დიალოგი და AI მინი-გამოწვევა -->
+      <section id="screen-dialog" class="overlay-screen hidden">
+        <div class="modal-card pixel-box pixel-box-gold">
+          <div class="dialog-header">
+            <canvas id="portrait-canvas" class="portrait-canvas" width="24" height="24"></canvas>
+            <div style="flex: 1;">
+              <div id="dialog-char-name" style="font-size: 17px; font-weight: bold; color: #ffd166;">პერსონაჟი</div>
+              <div id="dialog-ai-topic" style="font-size: 12.5px; color: #5ce1e6;">AI თემა</div>
+              <div id="dialog-step-badge" style="font-size: 11px; color: #06d6a0; margin-top: 2px;"></div>
+            </div>
+          </div>
+
+          <div id="dialog-story" class="dialog-text"></div>
+
+          <div id="quiz-container">
+            <div id="quiz-question" style="font-weight: bold; color: #ffd166; margin-bottom: 10px; font-size: 14.5px;"></div>
+            <div id="quiz-options" class="quiz-options"></div>
+          </div>
+
+          <div id="quiz-feedback" class="feedback-banner hidden"></div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; flex-wrap: wrap;">
+            <button id="btn-dialog-close" class="pixel-btn">უკან რუკაზე</button>
+            <button id="btn-next-question" class="pixel-btn pixel-btn-green hidden">შემდეგი გამოწვევა ➔</button>
+            <button id="btn-next-level" class="pixel-btn pixel-btn-green hidden">შემდეგი მოდული ➔</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. თამაშის დასრულების / წაგების ეკრანი -->
+      <section id="screen-gameover" class="overlay-screen hidden">
+        <div class="modal-card pixel-box" style="text-align: center; max-width: 480px;">
+          <h2 class="pixel-title" style="color: #ef476f;">💥 სისტემური ხარვეზი!</h2>
+          <p class="dialog-text">ციფრულმა ხარვეზებმა კიბერ-რაინდის ენერგია ამოწურა. სცადე თავიდან და აღადგინე მონაცემთა ბალანსი!</p>
+          <button id="btn-retry-level" class="pixel-btn pixel-btn-green">↻ დონის თავიდან დაწყება</button>
+        </div>
+      </section>
+
+      <!-- 5. ფინალური გამარჯვების სერტიფიკატი (Canvas PNG ექსპორტით) -->
+      <section id="screen-victory" class="overlay-screen hidden">
+        <div class="modal-card pixel-box pixel-box-gold" style="text-align: center;">
+          <h2 class="pixel-title" style="font-size: 21px;">🏆 გილოცავ! კურსი წარმატებით დასრულდა!</h2>
+          
+          <div class="certificate-box">
+            <div style="font-size: 13px; color: #e6ebff;">შეიყვანე მოსწავლის სახელი და გვარი სერტიფიკატისთვის:</div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%;">
+              <input type="text" id="student-name-input" class="pixel-input" placeholder="მაგ: გიორგი ბერიძე" maxlength="36" />
+              <button id="btn-update-cert" class="pixel-btn" style="padding: 8px 14px; font-size: 13px;">განახლება</button>
+            </div>
+
+            <canvas id="cert-canvas" width="760" height="440"></canvas>
+            <div id="final-stats" style="font-size: 13.5px; font-weight: bold; color: #06d6a0;"></div>
+          </div>
+
+          <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+            <button id="btn-download-cert" class="pixel-btn pixel-btn-green">💾 სერტიფიკატის ჩამოტვირთვა (PNG)</button>
+            <button id="btn-restart-all" class="pixel-btn">↻ თავიდან გავლა</button>
+            <button id="btn-victory-map" class="pixel-btn">🗺️ მოდულები</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================================
+         სენსორული მართვის პანელი მობილურებისა და პლანშეტებისთვის
+         ===================================================================== -->
+    <footer id="touch-controls" class="pixel-box">
+      <div class="dpad" aria-label="მიმართულების ღილაკები">
+        <div></div>
+        <button class="touch-btn" data-key="ArrowUp" aria-label="ზემოთ">▲</button>
+        <div></div>
+        <button class="touch-btn" data-key="ArrowLeft" aria-label="მარცხნივ">◀</button>
+        <button class="touch-btn" data-key="ArrowDown" aria-label="ქვემოთ">▼</button>
+        <button class="touch-btn" data-key="ArrowRight" aria-label="მარჯვნივ">▶</button>
+      </div>
+
+      <div style="text-align: center; font-size: 11px; color: #9ea4c7; max-width: 240px;">
+        შეაგროვე <span style="color:#5ce1e6;">მონაცემები</span>, აირიდე <span style="color:#ef476f;">ვირუსები</span> და მიდი გმირთან!
+      </div>
+
+      <div class="action-pad">
+        <button class="action-btn" data-key="Space" aria-label="მოქმედება">
+          <span>⚡</span>
+          <span>ACTION</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ქართული მითოლოგია და AI — 5-დონიანი პიქსელ-არტ თამაშის ძრავა
+     * სრულად ავტონომიური (Offline), პროცედურული პიქსელ-სპრაიტებითა და Web Audio ხმებით
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 3. მე-10 კლასის AI წიგნიერების ცნობარი (Glossary)
+    // ============================================================================
+    const GLOSSARY = [
+      {
+        term: "სასწავლო მონაცემები (Training Data / Dataset)",
+        def: "მაგალითების ერთობლიობა (ტექსტი, სურათები, რიცხვები), რომელთა საფუძველზეც AI მოდელი სწავლობს კანონზომიერებებს. პრინციპი „Garbage In, Garbage Out“ ნიშნავს, რომ უხარისხო მონაცემები მცდარ შედეგს იძლევა."
+      },
+      {
+        term: "მახასიათებლები (Features) და კლასიფიკაცია",
+        def: "ობიექტის გაზომვადი თვისებები (მაგ. ფორმა, ფერი, ზომა), რომელთა მიხედვითაც AI აჯგუფებს მონაცემებს სხვადასხვა კატეგორიაში."
+      },
+      {
+        term: "კომპიუტერული ხედვა (Computer Vision) და Deepfake",
+        def: "AI-ის უნარი, გააანალიზოს ციფრული გამოსახულება პიქსელების დონეზე. Deepfake არის გენერაციული AI-ით შექმნილი რეალისტური, მაგრამ ყალბი ფოტო, ვიდეო ან ხმა."
+      },
+      {
+        term: "ალგორითმული მიკერძოება (AI Bias)",
+        def: "სისტემური უსამართლობა AI-ის გადაწყვეტილებებში, რაც გამოწვეულია არასრული, ცალმხრივი ან სტერეოტიპების შემცველი სასწავლო მონაცემებით."
+      },
+      {
+        term: "დიდი ენობრივი მოდელი (LLM) და AI ჰალუცინაცია",
+        def: "ტექსტის გენერატორი (მაგ. ჩატბოტი), რომელიც ალბათობით პროგნოზირებს შემდეგ სიტყვას. „ჰალუცინაცია“ ხდება მაშინ, როცა AI დამაჯერებლად იგონებს არარსებულ ფაქტებს ან წყაროებს."
+      },
+      {
+        term: "ღრმა ნეირონული ქსელი (Deep Learning)",
+        def: "ადამიანის ტვინით შთაგონებული არქიტექტურა, რომელიც შედგება შემავალი (Input), ფარული (Hidden) და გამომავალი (Output) ფენებისგან."
+      },
+      {
+        term: "Prompt Engineering და კონფიდენციალურობა (Privacy)",
+        def: "AI-ისთვის ზუსტი და კონტექსტური ინსტრუქციის (Prompt) მიცემის ხელოვნება. უსაფრთხოების წესი: არასდროს გავუზიაროთ საჯარო AI ჩატბოტებს პირადი ნომერი, პაროლები ან კონფიდენციალური მონაცემები."
+      }
+    ];
+
+    // ============================================================================
+    // 4. 5 დონის მონაცემები: ქართული მითოლოგია + მე-10 კლასის AI წიგნიერება
+    // ============================================================================
+    const LEVELS = [
+      {
+        id: 1,
+        title: "დონე 1: ოჩოპინტრეს ციფრული ტყე",
+        shortName: "ოჩოპინტრე",
+        aiTopic: "როგორ სწავლობს AI? (Training Data და კლასიფიკაცია)",
+        sprite: "ochopintre",
+        theme: {
+          bg: "#0b1f17",
+          floor: "#143627",
+          wall: "#1f593f",
+          wallTop: "#368f67",
+          accent: "#06d6a0"
+        },
+        theorySummary:
+          "• <span class='theory-term'>სასწავლო მონაცემები (Dataset):</span> ხელოვნური ინტელექტი არ ფიქრობს ადამიანივით — ის სწავლობს ათასობით მონიშნულ მაგალითზე.<br>" +
+          "• <span class='theory-term'>მახასიათებლები (Features):</span> ობიექტის ნიშნები (მაგ. რქების ფორმა, ზომა), რომლებითაც მოდელი ახდენს <em>კლასიფიკაციას</em>.<br>" +
+          "• <span class='theory-term'>„Garbage In, Garbage Out“:</span> თუ სასწავლო მონაცემები უხარისხო ან არეულია, AI-ის პასუხიც მცდარი იქნება.",
+        missionBrief:
+          "🎯 <strong>პრაქტიკული მისია:</strong> შეაგროვე 3 სუფთა მონაცემთა კრისტალი ოჩოპინტრეს ტყეში, აირიდე ხარვეზები და დაეხმარე ტყის მბრძანებელს კლასიფიკაციის ამოცანაში!",
+        story:
+          "„გამარჯობა, მე-10 კლასელო კიბერ-რაინდო! მე ვარ ოჩოპინტრე. ხარვეზების ვირუსმა ტყის ბინადრების მონაცემები აურია — AI მოდელი ჯიხვსა და მგელს ვეღარ არჩევს. შევამოწმოთ შენი ცოდნა სასწავლო მონაცემების შესახებ!“",
+        challenges: [
+          {
+            question: "რატომ არის ხარისხიანი სასწავლო მონაცემები (Training Data) AI-ის სიზუსტის მთავარი საფუძველი?",
+            options: [
+              "ა) რადგან მოდელი კანონზომიერებებს მხოლოდ მიწოდებული მაგალითებიდან სწავლობს — არეული მონაცემები მცდარ პროგნოზს იწვევს (Garbage In, Garbage Out)",
+              "ბ) რადგან მონაცემების რაოდენობა ზრდის კომპიუტერის ეკრანის სიკაშკაშეს",
+              "გ) მონაცემებს მნიშვნელობა არ აქვს, AI ყველაფერს წინასწარ იცის"
+            ],
+            correctIndex: 0,
+            explanation: "ზუსტად! AI მოდელი პირდაპირაა დამოკიდებული მონაცემთა ხარისხსა და მახასიათებლების (Features) სწორ მონიშვნაზე.",
+            takeaway: "საკვანძო დასკვნა: AI-ის სიზუსტე განისაზღვრება სასწავლო მონაცემების (Dataset) ხარისხითა და სისუფთავით."
+          }
+        ],
+        map: [
+          "###############",
+          "#P....#...O...#",
+          "#.###.#.#####.#",
+          "#...#...#...#.#",
+          "###.#####.#.#.#",
+          "#O..#...E.#...#",
+          "#.###.###.###.#",
+          "#...#...O...#N#",
+          "#.E.###.###.#.#",
+          "###############"
+        ]
+      },
+      {
+        id: 2,
+        title: "დონე 2: დალის ჭიუხები და ხედვა",
+        shortName: "ქალღმერთი დალი",
+        aiTopic: "კომპიუტერული ხედვა (Computer Vision) და Deepfake",
+        sprite: "dali",
+        theme: {
+          bg: "#101a2e",
+          floor: "#1c2d4f",
+          wall: "#334e80",
+          wallTop: "#5ce1e6",
+          accent: "#5ce1e6"
+        },
+        theorySummary:
+          "• <span class='theory-term'>კომპიუტერული ხედვა (Computer Vision):</span> AI ტექნოლოგია, რომელიც ციფრულ სურათს პიქსელებისა და კონტურების დონეზე აანალიზებს.<br>" +
+          "• <span class='theory-term'>გენერაციული AI და Deepfake:</span> სინთეზური ფოტო, ვიდეო ან აუდიო მასალა, რომელიც რეალურს ჰგავს, მაგრამ ხელოვნურადაა შექმნილი.<br>" +
+          "• <span class='theory-term'>ამოცნობის ნიშნები:</span> არაბუნებრივი ჩრდილები, ასიმეტრიული დეტალები, ტექსტურის დაბინდვა ან მიმიკის შეუსაბამობა.",
+        missionBrief:
+          "🎯 <strong>პრაქტიკული მისია:</strong> დალის კლდეებზე შეაგროვე 3 ორიგინალი არტეფაქტი და ამოიცანი Deepfake ილუზია!",
+        story:
+          "„კეთილი იყოს შენი მობრძანება ჭიუხებში! მე ვარ ქალღმერთი დალი. ვიღაცამ გენერაციული AI-ით ყალბი ოქროსრქიანი ჯიხვების (Deepfake) გამოსახულებები გაავრცელა. დამეხმარე ორიგინალისა და სინთეზური მედიის გარჩევაში!“",
+        challenges: [
+          {
+            question: "როგორ „ხედავს“ კომპიუტერული ხედვა (Computer Vision) გამოსახულებას და როგორ ამოვიცნოთ Deepfake?",
+            options: [
+              "ა) ის სურათს რიცხვებისა და პიქსელების მატრიცად აღიქვამს; Deepfake-ს კი ხშირად გასცემს არაბუნებრივი განათება, თითების/თვალების დეფექტი და უჩვეულო ტექსტურა",
+              "ბ) კომპიუტერს აქვს ბიოლოგიური თვალი და ემოციებით აფასებს სილამაზეს",
+              "გ) Deepfake-ის ამოცნობა შეუძლებელია, რადგან AI არასდროს უშვებს ვიზუალურ ხარვეზს"
+            ],
+            correctIndex: 0,
+            explanation: "ბრწყინვალეა! კრიტიკული დაკვირვება ვიზუალურ დეტალებსა და წყაროზე გვიცავს დეზინფორმაციისა და Deepfake მანიპულაციებისგან.",
+            takeaway: "საკვანძო დასკვნა: Computer Vision აანალიზებს პიქსელებს, ხოლო კრიტიკული თვალი გვეხმარება სინთეზური მედიის (Deepfake) მხილებაში."
+          }
+        ],
+        map: [
+          "###############",
+          "#P..O...#...O.#",
+          "#.#####.#.###.#",
+          "#.....#...#...#",
+          "#.###.#####.#.#",
+          "#.#E..#...E.#.#",
+          "#.#.###.#.###.#",
+          "#...#...#..O.N#",
+          "#.###.#####.###",
+          "###############"
+        ]
+      },
+      {
+        id: 3,
+        title: "დონე 3: ამირანის ალგორითმული ჯაჭვი",
+        shortName: "ამირანი",
+        aiTopic: "ალგორითმული მიკერძოება (AI Bias) და ეთიკა",
+        sprite: "amirani",
+        theme: {
+          bg: "#1f1614",
+          floor: "#362522",
+          wall: "#5c3e38",
+          wallTop: "#ffd166",
+          accent: "#ffd166"
+        },
+        theorySummary:
+          "• <span class='theory-term'>ალგორითმული მიკერძოება (AI Bias):</span> მდგომარეობა, როცა AI სისტემა უსამართლოდ ანიჭებს უპირატესობას ან ზღუდავს გარკვეულ ჯგუფს.<br>" +
+          "• <span class='theory-term'>გამომწვევი მიზეზი:</span> ისტორიული უთანასწორობის შემცველი ან არასრული სასწავლო მონაცემები.<br>" +
+          "• <span class='theory-term'>ადამიანის პასუხისმგებლობა:</span> ალგორითმების აუდიტი და მრავალფეროვანი, დაბალანსებული მონაცემების გამოყენება.",
+        missionBrief:
+          "🎯 <strong>პრაქტიკული მისია:</strong> შეაგროვე 3 დაბალანსებული მონაცემთა სფერო და ახსენი ამირანს მიკერძოებული ალგორითმის ჯაჭვი!",
+        story:
+          "„მე ვარ ამირანი! ამჯერად რკინის ჯაჭვის ნაცვლად მიკერძოებული ალგორითმის ბორკილებით ვარ შეკრული — სისტემა უსამართლო გადაწყვეტილებებს იღებს. მიპასუხე სწორად, რომ გავწყვიტო ეს უსამართლო ჯაჭვი!“",
+        challenges: [
+          {
+            question: "რატომ შეიძლება გახდეს AI სისტემა მიკერძოებული (Biased) და როგორ უნდა ავიცილოთ ეს თავიდან?",
+            options: [
+              "ა) რადგან პროცესორს ზოგჯერ სძინავს და შემთხვევით პასუხებს ირჩევს",
+              "ბ) თუ სასწავლო მონაცემები ცალმხრივია ან ადამიანურ სტერეოტიპებს ასახავს, AI მათ იმეორებს; საჭიროა მრავალფეროვანი მონაცემები და ეთიკური კონტროლი",
+              "გ) AI ყოველთვის აბსოლუტურად ობიექტურია, რადგან ის მათემატიკური ფორმულაა"
+            ],
+            correctIndex: 1,
+            explanation: "მართალია! მათემატიკური ალგორითმიც კი მიკერძოებული ხდება, თუ მას ცალმხრივ მონაცემებზე ვასწავლით.",
+            takeaway: "საკვანძო დასკვნა: AI ირეკლავს ადამიანურ მონაცემებს — სამართლიანობისთვის აუცილებელია მონაცემთა მრავალფეროვნება და ეთიკური ზედამხედველობა."
+          }
+        ],
+        map: [
+          "###############",
+          "#P....#O....#.#",
+          "#.###.#.###.#.#",
+          "#.#...#...E...#",
+          "#.#.#####.###.#",
+          "#...#...#...O.#",
+          "###.#.#.###.#.#",
+          "#O..E.#...#..N#",
+          "#.#######.###.#",
+          "###############"
+        ]
+      },
+      {
+        id: 4,
+        title: "დონე 4: ქაჯეთის ციხის ჰალუცინაციები",
+        shortName: "ქაჯები",
+        aiTopic: "დიდი ენობრივი მოდელები (LLM) და AI ჰალუცინაციები",
+        sprite: "kaji",
+        theme: {
+          bg: "#1a1029",
+          floor: "#2b1b45",
+          wall: "#4c2f7a",
+          wallTop: "#9b5de5",
+          accent: "#c77dff"
+        },
+        theorySummary:
+          "• <span class='theory-term'>დიდი ენობრივი მოდელი (LLM):</span> ტექსტის გენერატორი, რომელიც სტატისტიკური ალბათობით პროგნოზირებს შემდეგ სიტყვას (Token).<br>" +
+          "• <span class='theory-term'>AI ჰალუცინაცია:</span> მოვლენა, როცა ჩატბოტი ძალიან დამაჯერებელი ტონით იგონებს არარსებულ ფაქტებს, თარიღებს ან სამეცნიერო წყაროებს.<br>" +
+          "• <span class='theory-term'>Fact-Checking:</span> AI-ის მიერ მოწოდებული ნებისმიერი ფაქტის გადამოწმება სანდო პირველწყაროებთან.",
+        missionBrief:
+          "🎯 <strong>პრაქტიკული მისია:</strong> გაიარე ქაჯეთის ციხის ლაბირინთი, შეაგროვე 3 ფაქტის კრისტალი და ამხილე ქაჯების ჰალუცინაცია!",
+        story:
+          "„ჰა-ჰა-ჰა! ჩვენ ვართ ქაჯები! ჩვენ ენობრივ მოდელებს ვასწავლეთ ულამაზესი, დამაჯერებელი, მაგრამ სრულიად გამოგონილი ციტატების შეთხზვა. შეძლებ ჩვენი ჰალუცინაციის მხილებას?“",
+        challenges: [
+          {
+            question: "რატომ ქმნის დიდი ენობრივი მოდელი (LLM) ზოგჯერ „ჰალუცინაციებს“ და როგორ უნდა მოიქცეს მოსწავლე?",
+            options: [
+              "ა) LLM სიტყვებს ალბათობის მიხედვით აწყობს და არა რეალობის გააზრებით; ამიტომ ფაქტები ყოველთვის სანდო წყაროებით უნდა გადამოწმდეს",
+              "ბ) ჩატბოტს ზოგჯერ სიცხე აქვს და სიზმრებს ჰყვება",
+              "გ) თუ AI პასუხს თავდაჯერებულად წერს, გადამოწმება აღარ არის საჭირო"
+            ],
+            correctIndex: 0,
+            explanation: "შესანიშნავია! დამაჯერებელი ტონი არ ნიშნავს ფაქტობრივ სიზუსტეს — კრიტიკული აზროვნება ყოველთვის აუცილებელია.",
+            takeaway: "საკვანძო დასკვნა: LLM პროგნოზირებს სიტყვების თანმიმდევრობას — AI-ის პასუხები ყოველთვის გადაამოწმე პირველწყაროებთან."
+          }
+        ],
+        map: [
+          "###############",
+          "#P..#...O...E.#",
+          "#.#.#.#####.###",
+          "#.#...#...#...#",
+          "#.#####.#.###.#",
+          "#O..E...#...O.#",
+          "###.###.#####.#",
+          "#...#...#....N#",
+          "#.###.###.#####",
+          "###############"
+        ]
+      },
+      {
+        id: 5,
+        title: "დონე 5: სამთავიანი დევის ნეირონული ქსელი",
+        shortName: "სამთავიანი დევი",
+        aiTopic: "Deep Learning, Prompt Engineering და კიბერუსაფრთხოება",
+        sprite: "devi",
+        theme: {
+          bg: "#240d14",
+          floor: "#3d1622",
+          wall: "#6e2339",
+          wallTop: "#ef476f",
+          accent: "#ff8c42"
+        },
+        theorySummary:
+          "• <span class='theory-term'>ნეირონული ქსელი (Deep Learning):</span> შედგება შემავალი (Input), ფარული (Hidden) და გამომავალი (Output) ფენებისგან, რომლებიც ეტაპობრივად ამუშავებენ ინფორმაციას.<br>" +
+          "• <span class='theory-term'>Prompt Engineering:</span> მკაფიო, კონტექსტური და სტრუქტურირებული დავალების მიცემა AI-ისთვის უკეთესი შედეგის მისაღებად.<br>" +
+          "• <span class='theory-term'>პერსონალური მონაცემების დაცვა (Privacy):</span> არასდროს შეიყვანო AI ჩატბოტში პირადი ნომერი, მისამართი, პაროლები ან საიდუმლო ინფორმაცია!",
+        missionBrief:
+          "🎯 <strong>ფინალური მისია:</strong> შეაგროვე 4 მონაცემთა სფერო და დაამარცხე სამთავიანი დევის სამივე თავი (3 თანმიმდევრული გამოწვევა)!",
+        story:
+          "„ბუჰაჰა! მე ვარ სამთავიანი დევი! ჩემი თითოეული თავი ნეირონული ქსელისა და კიბერუსაფრთხოების თითო გამოწვევას იცავს. თუ სამივეს დაამარცხებ, ციფრული კოლხეთი სრულად გათავისუფლდება!“",
+        challenges: [
+          {
+            question: "თავი I (ნეირონული ქსელი): რა როლს ასრულებს ფარული ფენები (Hidden Layers) ღრმა ნეირონულ ქსელში?",
+            options: [
+              "ა) ისინი შემავალ მონაცემებს ეტაპობრივად ამუშავებენ და რთულ კანონზომიერებებს გამოყოფენ საბოლოო პასუხის (Output) მისაღებად",
+              "ბ) ისინი მალავენ კომპიუტერის პაროლებს ეკრანის ქვეშ",
+              "გ) ნეირონულ ქსელს მხოლოდ ერთი ფენა აქვს და სხვა ფენები არ სჭირდება"
+            ],
+            correctIndex: 0,
+            explanation: "პირველი თავი დამარცხებულია! სწორედ მრავალშრიანი (Deep) არქიტექტურა აძლევს AI-ს რთული ამოცანების ამოხსნის უნარს."
+          },
+          {
+            question: "თავი II (Prompt Engineering): რომელი ინსტრუქცია (Prompt) მისცემს AI-ს ყველაზე ზუსტ და სასარგებლო პასუხს მე-10 კლასის პროექტისთვის?",
+            options: [
+              "ა) „დამიწერე რამე ისტორიაზე.“",
+              "ბ) „იმოქმედე როგორც ისტორიის მასწავლებელმა და მე-10 კლასის მოსწავლისთვის 150 სიტყვით ახსენი XII საუკუნის საქართველოს განათლების კერები.“",
+              "გ) „გამარჯობა, მიპასუხე.“"
+            ],
+            correctIndex: 1,
+            explanation: "მეორე თავიც დამარცხებულია! როლის, აუდიტორიის, მოცულობისა და კონტექსტის მითითება საუკეთესო შედეგს იძლევა."
+          },
+          {
+            question: "თავი III (Privacy და კიბერუსაფრთხოება): რა ინფორმაციის გაზიარებაა კატეგორიულად დაუშვებელი საჯარო AI ჩატბოტებისთვის?",
+            options: [
+              "ა) მათემატიკური ამოცანის პირობის",
+              "ბ) პირადი ნომრის, პაროლების, საბანკო ბარათის მონაცემების, სახლის მისამართისა და სხვისი პირადი ინფორმაციის",
+              "გ) საჯარო ისტორიული თარიღების"
+            ],
+            correctIndex: 1,
+            explanation: "სამივე თავი დამარცხებულია! პერსონალური მონაცემების დაცვა ციფრული მოქალაქეობის უმთავრესი წესია.",
+            takeaway: "საკვანძო დასკვნა: Deep Learning მუშაობს მრავალშრიანი ნეირონული ქსელით, ეფექტური Prompt ზრდის სიზუსტეს, ხოლო პირადი მონაცემების დაცვა უსაფრთხოების გარანტიაა!"
+          }
+        ],
+        map: [
+          "###############",
+          "#P..O..E..O...#",
+          "#.###.###.###.#",
+          "#...#..O..#...#",
+          "#.###.#####.###",
+          "#..E..#...#..E#",
+          "#.###.#.#.#.###",
+          "#..O..#.#...#N#",
+          "#.#####.#####.#",
+          "###############"
+        ]
+      }
+    ];
+
+    // ============================================================================
+    // 5. თამაშის მდგომარეობა (Game State) და მართვა
+    // ============================================================================
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const state = {
+      currentLevelIdx: 0,
+      unlockedLevel: 0,
+      completedLevels: [false, false, false, false, false],
+      score: 0,
+      wrongAttempts: 0,
+      lives: 3,
+      currentChallengeIdx: 0,
+      player: {
+        gridX: 1,
+        gridY: 1,
+        pixelX: 0,
+        pixelY: 0,
+        facingLeft: false,
+        moveCooldown: 0
+      },
+      npc: {
+        gridX: 13,
+        gridY: 7
+      },
+      orbs: [],
+      enemies: [],
+      particles: [],
+      gridCols: 15,
+      gridRows: 10,
+      tileSize: 40,
+      offsetX: 0,
+      offsetY: 0,
+      isPlaying: false,
+      dialogOpen: false,
+      lastTime: 0,
+      animTimer: 0
+    };
+
+    // DOM ელემენტები
+    const hudLevel = document.getElementById("hud-level");
+    const hudOrbs = document.getElementById("hud-orbs");
+    const hudScore = document.getElementById("hud-score");
+    const hudLives = document.getElementById("hud-lives");
+
+    const screenStart = document.getElementById("screen-start");
+    const screenTheory = document.getElementById("screen-theory");
+    const screenMap = document.getElementById("screen-map");
+    const screenGlossary = document.getElementById("screen-glossary");
+    const screenDialog = document.getElementById("screen-dialog");
+    const screenGameover = document.getElementById("screen-gameover");
+    const screenVictory = document.getElementById("screen-victory");
+
+    // ============================================================================
+    // 6. თეორიული მინი-კონსპექტის ჩვენება დონის დაწყებამდე
+    // ============================================================================
+    function openTheoryIntro(idx) {
+      state.currentLevelIdx = idx;
+      state.isPlaying = false;
+      state.dialogOpen = false;
+      hideAllOverlays();
+
+      const level = LEVELS[idx];
+      document.getElementById("theory-level-badge").textContent = `მოდული ${level.id}/5 • თეორიული მინი-კონსპექტი`;
+      document.getElementById("theory-title").textContent = level.title;
+      document.getElementById("theory-topic").textContent = `თემა: ${level.aiTopic}`;
+      document.getElementById("theory-content").innerHTML = level.theorySummary;
+      document.getElementById("theory-mission-hint").innerHTML = level.missionBrief;
+
+      const tCanvas = document.getElementById("theory-portrait");
+      const tCtx = tCanvas.getContext("2d");
+      tCtx.clearRect(0, 0, 24, 24);
+      drawPixelSprite(tCtx, level.sprite, 2, 2, 20);
+
+      sfx.sfxTalk();
+      screenTheory.classList.remove("hidden");
+    }
+
+    // ============================================================================
+    // 7. დონის ინიციალიზაცია და ტილოს ზომის ადაპტაცია
+    // ============================================================================
+    function resizeCanvas() {
+      const container = document.getElementById("canvas-container");
+      const rect = container.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width));
+      canvas.height = Math.max(220, Math.floor(rect.height));
+
+      const tileW = Math.floor(canvas.width / state.gridCols);
+      const tileH = Math.floor(canvas.height / state.gridRows);
+      state.tileSize = Math.max(18, Math.min(tileW, tileH));
+
+      const totalW = state.tileSize * state.gridCols;
+      const totalH = state.tileSize * state.gridRows;
+      state.offsetX = Math.floor((canvas.width - totalW) / 2);
+      state.offsetY = Math.floor((canvas.height - totalH) / 2);
+
+      state.player.pixelX = state.player.gridX * state.tileSize;
+      state.player.pixelY = state.player.gridY * state.tileSize;
+    }
+
+    function loadLevel(idx) {
+      state.currentLevelIdx = idx;
+      state.lives = 3;
+      state.currentChallengeIdx = 0;
+      state.orbs = [];
+      state.enemies = [];
+      state.particles = [];
+      state.dialogOpen = false;
+
+      const level = LEVELS[idx];
+      const map = level.map;
+
+      for (let r = 0; r < state.gridRows; r++) {
+        for (let c = 0; c < state.gridCols; c++) {
+          const ch = map[r][c];
+          if (ch === "P") {
+            state.player.gridX = c;
+            state.player.gridY = r;
+          } else if (ch === "N") {
+            state.npc.gridX = c;
+            state.npc.gridY = r;
+          } else if (ch === "O") {
+            state.orbs.push({ x: c, y: r, collected: false });
+          } else if (ch === "E") {
+            const canHoriz = map[r][c + 1] !== "#" || map[r][c - 1] !== "#";
+            state.enemies.push({
+              x: c,
+              y: r,
+              dirX: canHoriz ? 1 : 0,
+              dirY: canHoriz ? 0 : 1,
+              moveTimer: 0,
+              moveInterval: Math.max(0.32, 0.58 - idx * 0.05)
+            });
+          }
+        }
+      }
+
+      resizeCanvas();
+      updateHUD();
+      hideAllOverlays();
+      state.isPlaying = true;
+    }
+
+    function updateHUD() {
+      const level = LEVELS[state.currentLevelIdx];
+      const collectedCount = state.orbs.filter(o => o.collected).length;
+      hudLevel.textContent = `მოდული: ${level.id}/5 (${level.shortName})`;
+      hudOrbs.textContent = `მონაცემები: ${collectedCount}/${state.orbs.length}`;
+      hudScore.textContent = `ქულა: ${state.score}`;
+      hudLives.textContent = `ენერგია: ${"❤️".repeat(Math.max(0, state.lives))}${"🖤".repeat(Math.max(0, 3 - state.lives))}`;
+    }
+
+    function hideAllOverlays() {
+      screenStart.classList.add("hidden");
+      screenTheory.classList.add("hidden");
+      screenMap.classList.add("hidden");
+      screenGlossary.classList.add("hidden");
+      screenDialog.classList.add("hidden");
+      screenGameover.classList.add("hidden");
+      screenVictory.classList.add("hidden");
+    }
+
+    // ============================================================================
+    // 8. მითოლოგიური დიალოგი და AI ქვიზის ლოგიკა (მრავალეტაპიანი მხარდაჭერით)
+    // ============================================================================
+    function openCharacterDialog() {
+      const level = LEVELS[state.currentLevelIdx];
+      const allOrbsCollected = state.orbs.every(o => o.collected);
+
+      state.dialogOpen = true;
+      state.currentChallengeIdx = 0;
+      sfx.sfxTalk();
+
+      const pCanvas = document.getElementById("portrait-canvas");
+      const pCtx = pCanvas.getContext("2d");
+      pCtx.clearRect(0, 0, 24, 24);
+      drawPixelSprite(pCtx, level.sprite, 2, 2, 20);
+
+      document.getElementById("dialog-char-name").textContent = level.title;
+      document.getElementById("dialog-ai-topic").textContent = `AI კონცეფცია: ${level.aiTopic}`;
+
+      const feedbackEl = document.getElementById("quiz-feedback");
+      const nextQBtn = document.getElementById("btn-next-question");
+      const nextBtn = document.getElementById("btn-next-level");
+      const quizContainer = document.getElementById("quiz-container");
+      const stepBadge = document.getElementById("dialog-step-badge");
+
+      feedbackEl.classList.add("hidden");
+      nextQBtn.classList.add("hidden");
+      nextBtn.classList.add("hidden");
+
+      if (!allOrbsCollected) {
+        const remaining = state.orbs.filter(o => !o.collected).length;
+        stepBadge.textContent = "მონაცემთა შეგროვება დაუსრულებელია";
+        document.getElementById("dialog-story").innerHTML =
+          `${level.story}<br><br><span style="color:#ffd166;">⚠️ ჯერ კიდევ შესაგროვებელია <strong>${remaining}</strong> მონაცემთა სფერო! შეაგროვე ყველა სფერო, რომ AI მოდელი სრულად გაიწვრთნას.</span>`;
+        quizContainer.classList.add("hidden");
+        screenDialog.classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("dialog-story").textContent = level.story;
+      quizContainer.classList.remove("hidden");
+      renderCurrentChallenge();
+      screenDialog.classList.remove("hidden");
+    }
+
+    function renderCurrentChallenge() {
+      const level = LEVELS[state.currentLevelIdx];
+      const challenge = level.challenges[state.currentChallengeIdx];
+      const totalChallenges = level.challenges.length;
+
+      const stepBadge = document.getElementById("dialog-step-badge");
+      stepBadge.textContent =
+        totalChallenges > 1
+          ? `ეტაპი ${state.currentChallengeIdx + 1} / ${totalChallenges} (სამთავიანი დევის გამოწვევა)`
+          : "პრაქტიკული ცოდნის შემოწმება";
+
+      document.getElementById("quiz-feedback").classList.add("hidden");
+      document.getElementById("btn-next-question").classList.add("hidden");
+      document.getElementById("btn-next-level").classList.add("hidden");
+
+      document.getElementById("quiz-question").textContent = `❓ გამოწვევა: ${challenge.question}`;
+      const optionsBox = document.getElementById("quiz-options");
+      optionsBox.innerHTML = "";
+
+      challenge.options.forEach((optText, index) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-option-btn";
+        btn.textContent = optText;
+        btn.onclick = () => handleQuizAnswer(index, btn);
+        optionsBox.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(selectedIdx, btnElement) {
+      const level = LEVELS[state.currentLevelIdx];
+      const challenge = level.challenges[state.currentChallengeIdx];
+      const feedbackEl = document.getElementById("quiz-feedback");
+      const nextQBtn = document.getElementById("btn-next-question");
+      const nextBtn = document.getElementById("btn-next-level");
+      const allBtns = document.querySelectorAll(".quiz-option-btn");
+
+      if (selectedIdx === challenge.correctIndex) {
+        allBtns.forEach(b => (b.disabled = true));
+        btnElement.classList.add("correct");
+
+        const isLastChallenge = state.currentChallengeIdx >= level.challenges.length - 1;
+
+        if (isLastChallenge) {
+          if (!state.completedLevels[state.currentLevelIdx]) {
+            state.score += 300;
+            state.completedLevels[state.currentLevelIdx] = true;
+          }
+          if (state.currentLevelIdx + 1 < LEVELS.length) {
+            state.unlockedLevel = Math.max(state.unlockedLevel, state.currentLevelIdx + 1);
+          }
+          updateHUD();
+
+          const takeawayHtml = challenge.takeaway
+            ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #06d6a0; color:#ffd166;">💡 <strong>${challenge.takeaway}</strong></div>`
+            : "";
+
+          feedbackEl.className = "feedback-banner feedback-ok";
+          feedbackEl.innerHTML = `✅ <strong>სწორია!</strong> ${challenge.explanation}${takeawayHtml}`;
+          feedbackEl.classList.remove("hidden");
+
+          nextBtn.textContent =
+            state.currentLevelIdx === LEVELS.length - 1
+              ? "🏆 სერტიფიკატის მიღება!"
+              : "შემდეგი მოდული ➔";
+          nextBtn.classList.remove("hidden");
+        } else {
+          state.score += 150;
+          updateHUD();
+          feedbackEl.className = "feedback-banner feedback-ok";
+          feedbackEl.innerHTML = `✅ <strong>შესანიშნავია!</strong> ${challenge.explanation}`;
+          feedbackEl.classList.remove("hidden");
+          nextQBtn.classList.remove("hidden");
+        }
+        sfx.sfxSuccess();
+      } else {
+        btnElement.classList.add("wrong");
+        btnElement.disabled = true;
+        state.wrongAttempts += 1;
+        state.score = Math.max(0, state.score - 25);
+        updateHUD();
+
+        feedbackEl.className = "feedback-banner feedback-err";
+        feedbackEl.innerHTML = `❌ <strong>არასწორია!</strong> გადახედე თეორიულ პრინციპებს და სცადე სხვა პასუხი.`;
+        feedbackEl.classList.remove("hidden");
+        sfx.sfxHurt();
+      }
+    }
+
+    // ============================================================================
+    // 9. დონეების რუკისა და სასწავლო ცნობარის (Glossary) გენერაცია
+    // ============================================================================
+    function renderLevelMap() {
+      const grid = document.getElementById("level-grid");
+      grid.innerHTML = "";
+
+      LEVELS.forEach((lvl, idx) => {
+        const isUnlocked = idx <= state.unlockedLevel;
+        const isCompleted = state.completedLevels[idx];
+
+        const card = document.createElement("div");
+        card.className = `level-card ${isCompleted ? "completed" : isUnlocked ? "unlocked" : "locked"}`;
+
+        const miniCanvas = document.createElement("canvas");
+        miniCanvas.width = 32;
+        miniCanvas.height = 32;
+        miniCanvas.style.width = "48px";
+        miniCanvas.style.height = "48px";
+        miniCanvas.style.imageRendering = "pixelated";
+        const mCtx = miniCanvas.getContext("2d");
+        drawPixelSprite(mCtx, lvl.sprite, 0, 0, 32);
+
+        const statusText = isCompleted
+          ? "✅ ათვისებულია"
+          : isUnlocked
+          ? "▶ ხელმისაწვდომია"
+          : "🔒 დაკეტილია";
+
+        card.innerHTML = `
+          <div style="font-size:12px; color:#ffd166; font-weight:bold;">მოდული ${lvl.id}</div>
+          <div style="font-size:13px; font-weight:bold;">${lvl.shortName}</div>
+          <div style="font-size:11px; color:#9ea4c7;">${lvl.aiTopic.split("(")[0]}</div>
+          <div style="font-size:11px; margin-top:2px; color:${isCompleted ? "#06d6a0" : isUnlocked ? "#5ce1e6" : "#888"};">${statusText}</div>
+        `;
+        card.insertBefore(miniCanvas, card.children[1]);
+
+        if (isUnlocked) {
+          card.onclick = () => {
+            sfx.sfxCollect();
+            openTheoryIntro(idx);
+          };
+        }
+
+        grid.appendChild(card);
+      });
+
+      screenMap.classList.remove("hidden");
+    }
+
+    function openGlossary() {
+      const list = document.getElementById("glossary-list");
+      list.innerHTML = "";
+      GLOSSARY.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "glossary-item";
+        div.innerHTML = `<div style="color:#ffd166; font-weight:bold; margin-bottom:4px;">📌 ${item.term}</div><div style="color:#e6ebff;">${item.def}</div>`;
+        list.appendChild(div);
+      });
+      sfx.sfxTalk();
+      screenGlossary.classList.remove("hidden");
+    }
+
+    // ============================================================================
+    // 10. ციფრული სერტიფიკატის გენერირება HTML Canvas-ზე (PNG ექსპორტი)
+    // ============================================================================
+    function calculateMasteryPercent() {
+      const completedCount = state.completedLevels.filter(Boolean).length;
+      const basePercent = Math.round((completedCount / LEVELS.length) * 100);
+      const penalty = Math.min(15, state.wrongAttempts * 3);
+      return Math.max(70, basePercent - penalty);
+    }
+
+    function renderCertificateCanvas() {
+      const certCanvas = document.getElementById("cert-canvas");
+      const cCtx = certCanvas.getContext("2d");
+      const W = certCanvas.width;
+      const H = certCanvas.height;
+
+      const rawName = document.getElementById("student-name-input").value.trim();
+      const studentName = rawName || "მე-10 კლასის მოსწავლე";
+      const mastery = calculateMasteryPercent();
+      const today = new Date().toLocaleDateString("ka-GE");
+
+      // ფონი
+      const grad = cCtx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#10142c");
+      grad.addColorStop(1, "#221638");
+      cCtx.fillStyle = grad;
+      cCtx.fillRect(0, 0, W, H);
+
+      // პიქსელური ორმაგი ოქროსფერი ჩარჩო
+      cCtx.strokeStyle = "#ffd166";
+      cCtx.lineWidth = 6;
+      cCtx.strokeRect(14, 14, W - 28, H - 28);
+
+      cCtx.strokeStyle = "#5ce1e6";
+      cCtx.lineWidth = 2;
+      cCtx.strokeRect(26, 26, W - 52, H - 52);
+
+      // ზედა სათაური
+      cCtx.textAlign = "center";
+      cCtx.fillStyle = "#5ce1e6";
+      cCtx.font = "bold 16px monospace";
+      cCtx.fillText("მე-10 კლასი • AI წიგნიერების სასწავლო პროგრამა", W / 2, 64);
+
+      cCtx.fillStyle = "#ffd166";
+      cCtx.font = "bold 28px monospace";
+      cCtx.fillText("სერტიფიკატი", W / 2, 104);
+
+      cCtx.fillStyle = "#9ea4c7";
+      cCtx.font = "15px monospace";
+      cCtx.fillText("წინამდებარე სერტიფიკატი გადაეცემა მოსწავლეს:", W / 2, 142);
+
+      // მოსწავლის სახელი
+      cCtx.fillStyle = "#ffffff";
+      cCtx.font = "bold 26px monospace";
+      cCtx.fillText(studentName, W / 2, 184);
+
+      // ხაზი სახელის ქვეშ
+      cCtx.strokeStyle = "#ffd166";
+      cCtx.lineWidth = 2;
+      cCtx.beginPath();
+      cCtx.moveTo(W / 2 - 200, 196);
+      cCtx.lineTo(W / 2 + 200, 196);
+      cCtx.stroke();
+
+      // სტატუსი და აღწერა
+      cCtx.fillStyle = "#06d6a0";
+      cCtx.font = "bold 19px monospace";
+      cCtx.fillText("სტატუსი: „AI წიგნიერების მკვლევარი — მე-10 კლასი“", W / 2, 232);
+
+      cCtx.fillStyle = "#e6ebff";
+      cCtx.font = "14px monospace";
+      cCtx.fillText("წარმატებით გაიარა 5-ვე პიქსელური მოდული ქართული მითოლოგიისა", W / 2, 264);
+      cCtx.fillText("და ხელოვნური ინტელექტის საფუძვლების ინტეგრირებულ კურსში.", W / 2, 286);
+
+      // ქულა და ათვისების პროცენტი
+      cCtx.fillStyle = "#ffd166";
+      cCtx.font = "bold 16px monospace";
+      cCtx.fillText(`დაგროვილი ქულა: ${state.score}  |  თემების ათვისება: ${mastery}%`, W / 2, 326);
+
+      // 5 მითოლოგიური გმირის პიქსელ-სპრაიტები ქვედა ზოლში
+      const spriteKeys = ["ochopintre", "dali", "amirani", "kaji", "devi"];
+      const startX = W / 2 - 140;
+      spriteKeys.forEach((key, i) => {
+        drawPixelSprite(cCtx, key, startX + i * 60, 344, 42);
+      });
+
+      // თარიღი და ბეჭედი
+      cCtx.fillStyle = "#9ea4c7";
+      cCtx.font = "13px monospace";
+      cCtx.fillText(`თარიღი: ${today}  •  ციფრული კოლხეთის აკადემია`, W / 2, 404);
+
+      document.getElementById("final-stats").textContent =
+        `საბოლოო ქულა: ${state.score} • თემების ათვისება: ${mastery}% • მოდულები: 5/5`;
+    }
+
+    // ============================================================================
+    // 10.5 8-ბიტიანი სინთეზირებული ხმები (Web Audio API) და პიქსელ-სპრაიტები
+    // ============================================================================
+    const sfx = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+      playTone(freq, type = "square", duration = 0.1, vol = 0.08, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      sfxStep() { this.playTone(170, "triangle", 0.04, 0.03); },
+      sfxCollect() {
+        this.playTone(587.33, "square", 0.08, 0.07, 0);
+        this.playTone(880, "square", 0.12, 0.07, 0.06);
+      },
+      sfxTalk() {
+        this.playTone(340, "square", 0.06, 0.05, 0);
+        this.playTone(440, "square", 0.06, 0.05, 0.05);
+      },
+      sfxSuccess() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          this.playTone(f, "square", 0.14, 0.08, i * 0.08);
+        });
+      },
+      sfxHurt() {
+        this.playTone(190, "sawtooth", 0.14, 0.09, 0);
+        this.playTone(110, "sawtooth", 0.18, 0.09, 0.08);
+      },
+      sfxVictory() {
+        [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => {
+          this.playTone(f, "square", 0.18, 0.09, i * 0.11);
+        });
+      }
+    };
+
+    const PIXEL_PALETTE = {
+      K: "#0b0d17", // შავი კონტური
+      S: "#f4c29f", // კანის ფერი
+      W: "#ffffff", // თეთრი
+      G: "#ffd166", // ოქროსფერი
+      C: "#5ce1e6", // კიბერ-ცისფერი
+      B: "#2b59c3", // ლურჯი
+      R: "#ef476f", // წითელი
+      E: "#06d6a0", // ზურმუხტისფერი / მწვანე
+      D: "#1b4332", // მუქი მწვანე
+      P: "#9b5de5", // იისფერი
+      M: "#8d99ae", // მეტალი / ვერცხლისფერი
+      N: "#5c3e38", // ყავისფერი
+      O: "#ff8c42"  // ნარინჯისფერი
+    };
+
+    const SPRITE_MATRICES = {
+      hero: [
+        "....CCCC....",
+        "...CWWWWC...",
+        "...CCCCCC...",
+        "...KSSSSK...",
+        "...KSCSCK...",
+        "..BBBBBBBB..",
+        ".CBBBBBBBBC.",
+        ".C.BBBBBB.C.",
+        "...BBBBBB...",
+        "...MM..MM...",
+        "...MM..MM...",
+        "..KKK..KKK.."
+      ],
+      ochopintre: [
+        "..GG....GG..",
+        "...GG..GG...",
+        "...EEEEEE...",
+        "..EDDDDDDE..",
+        "..ESKSSKSE..",
+        "..ESSSSSSE..",
+        "...DDDDDD...",
+        "..DDDDDDDD..",
+        ".EDDDDDDDDE.",
+        "...NN..NN...",
+        "...NN..NN...",
+        "..KKK..KKK.."
+      ],
+      dali: [
+        "....GGGG....",
+        "...GWWWWG...",
+        "..GGGGGGGG..",
+        "..GSSSSSSG..",
+        "..GSKSSKSG..",
+        "..GSSSSSSG..",
+        "...CCCCCC...",
+        "..CCCCCCCC..",
+        ".WCCCCCCCCW.",
+        "...CCCCCC...",
+        "...CC..CC...",
+        "..GGG..GGG.."
+      ],
+      amirani: [
+        "....NNNN....",
+        "...NNNNNN...",
+        "...KSSSSK...",
+        "...KSKSSK...",
+        "...NNNNNN...",
+        "..SSSSSSSS..",
+        ".MSSSSSSSSM.",
+        ".M.SSSSSS.M.",
+        "...NNNNNN...",
+        "...NN..NN...",
+        "..MMM..MMM..",
+        "..KKK..KKK.."
+      ],
+      kaji: [
+        "..PP....PP..",
+        "...PPPPPP...",
+        "..PPPPPPPP..",
+        "..PPRRRRP...",
+        "..PPPPPPPP..",
+        "...KKKKKK...",
+        "..PPPPPPPP..",
+        ".RPPPPPPPPR.",
+        "...PPPPPP...",
+        "...PP..PP...",
+        "...PP..PP...",
+        "..RRR..RRR.."
+      ],
+      devi: [
+        ".RR..RR..RR.",
+        "RRRRRRRRRRRR",
+        "RKRKRKRKRKRK",
+        "RRRRRRRRRRRR",
+        ".OOOOOOOOOO.",
+        "OOOOOOOOOOOO",
+        "OO.OOOOOO.OO",
+        "OO.OOOOOO.OO",
+        "...OOOOOO...",
+        "...OO..OO...",
+        "..RRR..RRR..",
+        ".KKKK..KKKK."
+      ],
+      orb: [
+        "....CCCC....",
+        "..CCWWWWCC..",
+        ".CCWWWWWWCC.",
+        "CCWWCCCCWWCC",
+        "CCWCCCCCCWCC",
+        "CCWCCCCCCWCC",
+        "CCWWCCCCWWCC",
+        ".CCWWWWWWCC.",
+        "..CCWWWWCC..",
+        "....CCCC....",
+        "............",
+        "............"
+      ],
+      glitch: [
+        "..RRRRRRRR..",
+        ".RRRRRRRRRR.",
+        "RRKKRRRRKKRR",
+        "RRKKRRRRKKRR",
+        "RRRRRRRRRRRR",
+        ".RRKKRRKKRR.",
+        "RRRRRRRRRRRR",
+        ".RR.RRRR.RR.",
+        "RR...RR...RR",
+        "............",
+        "............",
+        "............"
+      ]
+    };
+
+    function drawPixelSprite(targetCtx, spriteName, x, y, size, flipX = false, bobOffset = 0) {
+      const matrix = SPRITE_MATRICES[spriteName] || SPRITE_MATRICES.hero;
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const pixelW = size / cols;
+      const pixelH = size / rows;
+
+      targetCtx.save();
+      if (flipX) {
+        targetCtx.translate(x + size, y + bobOffset);
+        targetCtx.scale(-1, 1);
+      } else {
+        targetCtx.translate(x, y + bobOffset);
+      }
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const code = matrix[r][c];
+          if (code !== "." && PIXEL_PALETTE[code]) {
+            targetCtx.fillStyle = PIXEL_PALETTE[code];
+            targetCtx.fillRect(
+              Math.floor(c * pixelW),
+              Math.floor(r * pixelH),
+              Math.ceil(pixelW),
+              Math.ceil(pixelH)
+            );
+          }
+        }
+      }
+      targetCtx.restore();
+    }
+
+    function spawnParticles(gridX, gridY, color, count = 12) {
+      const cx = (gridX + 0.5) * state.tileSize;
+      const cy = (gridY + 0.5) * state.tileSize;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const speed = 35 + Math.random() * 75;
+        state.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: color,
+          life: 0.35 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function tryMovePlayer(dx, dy) {
+      if (!state.isPlaying || state.dialogOpen) return;
+
+      if (dx < 0) state.player.facingLeft = true;
+      if (dx > 0) state.player.facingLeft = false;
+
+      const targetX = state.player.gridX + dx;
+      const targetY = state.player.gridY + dy;
+
+      if (
+        targetX < 0 ||
+        targetX >= state.gridCols ||
+        targetY < 0 ||
+        targetY >= state.gridRows
+      ) {
+        return;
+      }
+
+      const level = LEVELS[state.currentLevelIdx];
+      const cell = level.map[targetY][targetX];
+
+      // კედლის შემოწმება
+      if (cell === "#") {
+        return;
+      }
+
+      state.player.gridX = targetX;
+      state.player.gridY = targetY;
+      sfx.sfxStep();
+
+      // მონაცემთა სფეროს შეგროვება
+      for (const orb of state.orbs) {
+        if (!orb.collected && orb.x === targetX && orb.y === targetY) {
+          orb.collected = true;
+          state.score += 100;
+          sfx.sfxCollect();
+          spawnParticles(targetX, targetY, "#5ce1e6", 14);
+          updateHUD();
+        }
+      }
+
+      // მითოლოგიურ პერსონაჟთან (NPC) შეხვედრა
+      if (targetX === state.npc.gridX && targetY === state.npc.gridY) {
+        openCharacterDialog();
+        return;
+      }
+
+      // ვირუსთან შეჯახება
+      checkEnemyCollision();
+    }
+
+    function checkEnemyCollision() {
+      for (const enemy of state.enemies) {
+        if (enemy.x === state.player.gridX && enemy.y === state.player.gridY) {
+          handlePlayerDamage();
+          break;
+        }
+      }
+    }
+
+    function handlePlayerDamage() {
+      state.lives -= 1;
+      sfx.sfxHurt();
+      spawnParticles(state.player.gridX, state.player.gridY, "#ef476f", 18);
+      updateHUD();
+
+      if (state.lives <= 0) {
+        state.isPlaying = false;
+        screenGameover.classList.remove("hidden");
+      } else {
+        // საწყის პოზიციაზე დაბრუნება
+        const map = LEVELS[state.currentLevelIdx].map;
+        for (let r = 0; r < state.gridRows; r++) {
+          for (let c = 0; c < state.gridCols; c++) {
+            if (map[r][c] === "P") {
+              state.player.gridX = c;
+              state.player.gridY = r;
+            }
+          }
+        }
+      }
+    }
+
+    // ============================================================================
+    // 7. მითოლოგიური დიალოგი და AI ქვიზის ლოგიკა
+    // ============================================================================
+    function openCharacterDialog() {
+      const level = LEVELS[state.currentLevelIdx];
+      const allOrbsCollected = state.orbs.every(o => o.collected);
+
+      state.dialogOpen = true;
+      sfx.sfxTalk();
+
+      // პორტრეტის დახატვა
+      const pCanvas = document.getElementById("portrait-canvas");
+      const pCtx = pCanvas.getContext("2d");
+      pCtx.clearRect(0, 0, 24, 24);
+      drawPixelSprite(pCtx, level.sprite, 2, 2, 20);
+
+      document.getElementById("dialog-char-name").textContent = level.title;
+      document.getElementById("dialog-ai-topic").textContent = `AI კონცეფცია: ${level.aiTopic}`;
+
+      const feedbackEl = document.getElementById("quiz-feedback");
+      const nextBtn = document.getElementById("btn-next-level");
+      const quizContainer = document.getElementById("quiz-container");
+
+      feedbackEl.classList.add("hidden");
+      nextBtn.classList.add("hidden");
+
+      if (!allOrbsCollected) {
+        const remaining = state.orbs.filter(o => !o.collected).length;
+        document.getElementById("dialog-story").innerHTML =
+          `${level.story}<br><br><span style="color:#ffd166;">⚠️ ჯერ კიდევ შესაგროვებელია <strong>${remaining}</strong> მონაცემთა სფერო (Data Orb)! შეაგროვე ყველა სფერო, რომ AI მოდელი სრულად გაიწვრთნას.</span>`;
+        quizContainer.classList.add("hidden");
+        screenDialog.classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("dialog-story").textContent = level.story;
+      quizContainer.classList.remove("hidden");
+
+      document.getElementById("quiz-question").textContent = `❓ გამოწვევა: ${level.question}`;
+      const optionsBox = document.getElementById("quiz-options");
+      optionsBox.innerHTML = "";
+
+      level.options.forEach((optText, index) => {
+        const btn = document.createElement("button");
+        btn.className = "quiz-option-btn";
+        btn.textContent = optText;
+        btn.onclick = () => handleQuizAnswer(index, btn);
+        optionsBox.appendChild(btn);
+      });
+
+      screenDialog.classList.remove("hidden");
+    }
+
+    function handleQuizAnswer(selectedIdx, btnElement) {
+      const level = LEVELS[state.currentLevelIdx];
+      const feedbackEl = document.getElementById("quiz-feedback");
+      const nextBtn = document.getElementById("btn-next-level");
+      const allBtns = document.querySelectorAll(".quiz-option-btn");
+
+      if (selectedIdx === level.correctIndex) {
+        allBtns.forEach(b => (b.disabled = true));
+        btnElement.classList.add("correct");
+
+        if (!state.completedLevels[state.currentLevelIdx]) {
+          state.score += 300;
+          state.completedLevels[state.currentLevelIdx] = true;
+        }
+        if (state.currentLevelIdx + 1 < LEVELS.length) {
+          state.unlockedLevel = Math.max(state.unlockedLevel, state.currentLevelIdx + 1);
+        }
+        updateHUD();
+
+        feedbackEl.className = "feedback-banner feedback-ok";
+        feedbackEl.innerHTML = `✅ <strong>სწორია!</strong> ${level.explanation}`;
+        feedbackEl.classList.remove("hidden");
+
+        nextBtn.textContent =
+          state.currentLevelIdx === LEVELS.length - 1
+            ? "🏆 ფინალური გამარჯვება!"
+            : "შემდეგი დონე ➔";
+        nextBtn.classList.remove("hidden");
+        sfx.sfxSuccess();
+      } else {
+        btnElement.classList.add("wrong");
+        btnElement.disabled = true;
+        state.score = Math.max(0, state.score - 25);
+        updateHUD();
+
+        feedbackEl.className = "feedback-banner feedback-err";
+        feedbackEl.innerHTML = `❌ <strong>არასწორია!</strong> სცადე სხვა პასუხი — დააკვირდი როგორ მუშაობს AI სისტემა.`;
+        feedbackEl.classList.remove("hidden");
+        sfx.sfxHurt();
+      }
+    }
+
+    // ============================================================================
+    // 8. დონეების რუკის გენერაცია
+    // ============================================================================
+    function renderLevelMap() {
+      const grid = document.getElementById("level-grid");
+      grid.innerHTML = "";
+
+      LEVELS.forEach((lvl, idx) => {
+        const isUnlocked = idx <= state.unlockedLevel;
+        const isCompleted = state.completedLevels[idx];
+
+        const card = document.createElement("div");
+        card.className = `level-card ${isCompleted ? "completed" : isUnlocked ? "unlocked" : "locked"}`;
+
+        const miniCanvas = document.createElement("canvas");
+        miniCanvas.width = 32;
+        miniCanvas.height = 32;
+        miniCanvas.style.width = "48px";
+        miniCanvas.style.height = "48px";
+        miniCanvas.style.imageRendering = "pixelated";
+        const mCtx = miniCanvas.getContext("2d");
+        drawPixelSprite(mCtx, lvl.sprite, 0, 0, 32);
+
+        const statusText = isCompleted
+          ? "✅ გავლილია"
+          : isUnlocked
+          ? "▶ ხელმისაწვდომია"
+          : "🔒 დაკეტილია";
+
+        card.innerHTML = `
+          <div style="font-size:12px; color:#ffd166; font-weight:bold;">დონე ${lvl.id}</div>
+          <div style="font-size:13px; font-weight:bold;">${lvl.shortName}</div>
+          <div style="font-size:11px; color:#9ea4c7;">${lvl.aiTopic.split("(")[0]}</div>
+          <div style="font-size:11px; margin-top:2px; color:${isCompleted ? "#06d6a0" : isUnlocked ? "#5ce1e6" : "#888"};">${statusText}</div>
+        `;
+        card.insertBefore(miniCanvas, card.children[1]);
+
+        if (isUnlocked) {
+          card.onclick = () => {
+            sfx.sfxCollect();
+            loadLevel(idx);
+          };
+        }
+
+        grid.appendChild(card);
+      });
+
+      screenMap.classList.remove("hidden");
+    }
+
+    // ============================================================================
+    // 9. მთავარი სათამაშო ციკლი (Update & Pixel-Art Render)
+    // ============================================================================
+    function update(dt) {
+      state.animTimer += dt;
+
+      // მოთამაშის რბილი პიქსელური ინტერპოლაცია
+      const targetPX = state.player.gridX * state.tileSize;
+      const targetPY = state.player.gridY * state.tileSize;
+      state.player.pixelX += (targetPX - state.player.pixelX) * Math.min(1, dt * 18);
+      state.player.pixelY += (targetPY - state.player.pixelY) * Math.min(1, dt * 18);
+
+      if (!state.isPlaying || state.dialogOpen) return;
+
+      // ვირუსების (Glitch Enemies) პატრულირება
+      const level = LEVELS[state.currentLevelIdx];
+      for (const enemy of state.enemies) {
+        enemy.moveTimer += dt;
+        if (enemy.moveTimer >= enemy.moveInterval) {
+          enemy.moveTimer = 0;
+          let nextX = enemy.x + enemy.dirX;
+          let nextY = enemy.y + enemy.dirY;
+
+          if (
+            nextX <= 0 ||
+            nextX >= state.gridCols - 1 ||
+            nextY <= 0 ||
+            nextY >= state.gridRows - 1 ||
+            level.map[nextY][nextX] === "#" ||
+            (nextX === state.npc.gridX && nextY === state.npc.gridY)
+          ) {
+            enemy.dirX *= -1;
+            enemy.dirY *= -1;
+            nextX = enemy.x + enemy.dirX;
+            nextY = enemy.y + enemy.dirY;
+          }
+
+          if (level.map[nextY] && level.map[nextY][nextX] !== "#") {
+            enemy.x = nextX;
+            enemy.y = nextY;
+          }
+          checkEnemyCollision();
+        }
+      }
+
+      // ნაწილაკების განახლება
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+        }
+      }
+    }
+
+    function render() {
+      const level = LEVELS[state.currentLevelIdx];
+      const ts = state.tileSize;
+
+      // ფონის გასუფთავება
+      ctx.fillStyle = level.theme.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(state.offsetX, state.offsetY);
+
+      // 1. რუკის ფილების (Tiles) დახატვა
+      for (let r = 0; r < state.gridRows; r++) {
+        for (let c = 0; c < state.gridCols; c++) {
+          const ch = level.map[r][c];
+          const x = c * ts;
+          const y = r * ts;
+
+          if (ch === "#") {
+            // პიქსელური კედელი / კლდე / ხე
+            ctx.fillStyle = level.theme.wall;
+            ctx.fillRect(x, y, ts, ts);
+            ctx.fillStyle = level.theme.wallTop;
+            ctx.fillRect(x + 2, y + 2, ts - 4, Math.max(4, Math.floor(ts * 0.22)));
+            ctx.strokeStyle = "#080912";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, ts, ts);
+          } else {
+            // იატაკი ჭადრაკისებრი პიქსელ-ტექსტურით
+            ctx.fillStyle = (r + c) % 2 === 0 ? level.theme.floor : level.theme.bg;
+            ctx.fillRect(x, y, ts, ts);
+
+            // წერტილოვანი ციფრული ბადე
+            ctx.fillStyle = "rgba(255,255,255,0.04)";
+            ctx.fillRect(x + Math.floor(ts / 2) - 1, y + Math.floor(ts / 2) - 1, 2, 2);
+          }
+        }
+      }
+
+      // 2. მონაცემთა სფეროები (Data Orbs)
+      const bob = Math.sin(state.animTimer * 5) * 3;
+      for (const orb of state.orbs) {
+        if (!orb.collected) {
+          drawPixelSprite(ctx, "orb", orb.x * ts + ts * 0.1, orb.y * ts + ts * 0.1, ts * 0.8, false, bob);
+        }
+      }
+
+      // 3. მითოლოგიური პერსონაჟი (NPC) + სტატუსის ნიშანი
+      const npcBob = Math.sin(state.animTimer * 3.5) * 2.5;
+      drawPixelSprite(ctx, level.sprite, state.npc.gridX * ts, state.npc.gridY * ts, ts, false, npcBob);
+
+      // პერსონაჟის თავზე მინიშნების სიმბოლო ("!" ან "★")
+      const allCollected = state.orbs.every(o => o.collected);
+      ctx.fillStyle = allCollected ? "#06d6a0" : "#ffd166";
+      ctx.font = `bold ${Math.max(12, Math.floor(ts * 0.42))}px monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText(
+        allCollected ? "★ AI ★" : "!",
+        (state.npc.gridX + 0.5) * ts,
+        state.npc.gridY * ts - 4 + npcBob
+      );
+
+      // 4. ვირუსები / ხარვეზები (Enemies)
+      const glitchJitter = Math.sin(state.animTimer * 25) * 1.5;
+      for (const enemy of state.enemies) {
+        drawPixelSprite(
+          ctx,
+          "glitch",
+          enemy.x * ts + glitchJitter,
+          enemy.y * ts,
+          ts,
+          enemy.dirX < 0,
+          0
+        );
+      }
+
+      // 5. კიბერ-რაინდი (Player)
+      const heroBob = Math.abs(Math.sin(state.animTimer * 7)) * -2;
+      drawPixelSprite(
+        ctx,
+        "hero",
+        state.player.pixelX,
+        state.player.pixelY,
+        ts,
+        state.player.facingLeft,
+        heroBob
+      );
+
+      // 6. პიქსელური ნაწილაკები
+      for (const p of state.particles) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), 4, 4);
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000 || 0.016);
+      state.lastTime = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ============================================================================
+    // 10. კლავიატურისა და სენსორული ღილაკების ივენთები
+    // ============================================================================
+    function handleDirectionInput(key) {
+      if (key === "ArrowUp" || key === "w" || key === "W") tryMovePlayer(0, -1);
+      if (key === "ArrowDown" || key === "s" || key === "S") tryMovePlayer(0, 1);
+      if (key === "ArrowLeft" || key === "a" || key === "A") tryMovePlayer(-1, 0);
+      if (key === "ArrowRight" || key === "d" || key === "D") tryMovePlayer(1, 0);
+      if (key === " " || key === "Space" || key === "Enter") {
+        // თუ მოთამაშე NPC-ის გვერდითაა, დიალოგის გახსნა
+        const dist =
+          Math.abs(state.player.gridX - state.npc.gridX) +
+          Math.abs(state.player.gridY - state.npc.gridY);
+        if (dist <= 1 && state.isPlaying && !state.dialogOpen) {
+          openCharacterDialog();
+        }
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+        e.preventDefault();
+      }
+      handleDirectionInput(e.key);
+    });
+
+    // სენსორული D-Pad და Action ღილაკები
+    document.querySelectorAll("[data-key]").forEach((btn) => {
+      const key = btn.getAttribute("data-key");
+      const trigger = (e) => {
+        e.preventDefault();
+        btn.classList.add("pressed");
+        handleDirectionInput(key);
+        setTimeout(() => btn.classList.remove("pressed"), 110);
+      };
+      btn.addEventListener("touchstart", trigger, { passive: false });
+      btn.addEventListener("mousedown", trigger);
+    });
+
+    // UI ღილაკების მართვა
+    document.getElementById("btn-start-game").addEventListener("click", () => {
+      sfx.init();
+      sfx.sfxCollect();
+      openTheoryIntro(0);
+    });
+
+    document.getElementById("btn-start-mission").addEventListener("click", () => {
+      sfx.init();
+      sfx.sfxCollect();
+      loadLevel(state.currentLevelIdx);
+    });
+
+    document.getElementById("btn-open-map-start").addEventListener("click", () => {
+      sfx.init();
+      renderLevelMap();
+    });
+
+    document.getElementById("btn-map").addEventListener("click", () => {
+      sfx.init();
+      renderLevelMap();
+    });
+
+    document.getElementById("btn-close-map").addEventListener("click", () => {
+      screenMap.classList.add("hidden");
+      if (!state.isPlaying && !state.completedLevels.every(Boolean)) {
+        openTheoryIntro(state.currentLevelIdx);
+      }
+    });
+
+    document.getElementById("btn-glossary-start").addEventListener("click", () => {
+      sfx.init();
+      openGlossary();
+    });
+
+    document.getElementById("btn-glossary-hud").addEventListener("click", () => {
+      sfx.init();
+      openGlossary();
+    });
+
+    document.getElementById("btn-theory-glossary").addEventListener("click", () => {
+      sfx.init();
+      openGlossary();
+    });
+
+    document.getElementById("btn-close-glossary").addEventListener("click", () => {
+      screenGlossary.classList.add("hidden");
+    });
+
+    document.getElementById("btn-sound").addEventListener("click", (e) => {
+      sfx.muted = !sfx.muted;
+      e.target.textContent = sfx.muted ? "🔇 უხმო" : "🔊 ხმა";
+      if (!sfx.muted) sfx.sfxCollect();
+    });
+
+    document.getElementById("btn-dialog-close").addEventListener("click", () => {
+      state.dialogOpen = false;
+      screenDialog.classList.add("hidden");
+      if (state.player.gridX > 1) {
+        state.player.gridX -= 1;
+      }
+    });
+
+    document.getElementById("btn-next-question").addEventListener("click", () => {
+      state.currentChallengeIdx += 1;
+      sfx.sfxTalk();
+      renderCurrentChallenge();
+    });
+
+    document.getElementById("btn-next-level").addEventListener("click", () => {
+      state.dialogOpen = false;
+      screenDialog.classList.add("hidden");
+
+      if (state.currentLevelIdx + 1 < LEVELS.length) {
+        openTheoryIntro(state.currentLevelIdx + 1);
+      } else {
+        state.isPlaying = false;
+        sfx.sfxVictory();
+        renderCertificateCanvas();
+        screenVictory.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("btn-update-cert").addEventListener("click", () => {
+      sfx.sfxCollect();
+      renderCertificateCanvas();
+    });
+
+    document.getElementById("student-name-input").addEventListener("input", () => {
+      renderCertificateCanvas();
+    });
+
+    document.getElementById("btn-download-cert").addEventListener("click", () => {
+      renderCertificateCanvas();
+      const certCanvas = document.getElementById("cert-canvas");
+      const link = document.createElement("a");
+      link.download = "AI_Wigniereba_10_Klasi_Sertifikati.png";
+      link.href = certCanvas.toDataURL("image/png");
+      link.click();
+      sfx.sfxSuccess();
+    });
+
+    document.getElementById("btn-retry-level").addEventListener("click", () => {
+      loadLevel(state.currentLevelIdx);
+    });
+
+    document.getElementById("btn-restart-all").addEventListener("click", () => {
+      state.score = 0;
+      state.wrongAttempts = 0;
+      state.unlockedLevel = 0;
+      state.completedLevels = [false, false, false, false, false];
+      openTheoryIntro(0);
+    });
+
+    document.getElementById("btn-victory-map").addEventListener("click", () => {
+      screenVictory.classList.add("hidden");
+      renderLevelMap();
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // თამაშის საწყისი ინიციალიზაცია ჩატვირთვისთანავე
+    window.onload = function () {
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
